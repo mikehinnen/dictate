@@ -3,8 +3,10 @@
 Guidance for AI agents working in this repo.
 
 **This repo is the language exception.** Code comments, this file and the operator docs
-(README.md) are English, while the workspace default is German: this is a public-shaped GitHub
-project whose README is the install and troubleshooting doc. No em-dashes in prose, in any
+(README.md) are English, while the workspace default is German: this is a public GitHub
+project whose README is the install and troubleshooting doc. **The repo is public on purpose**,
+the exception to the private-by-default rule in `personal/CLAUDE.md` (Mike, 10.12.2026): never
+commit personal data, logs or dictation text. No em-dashes in prose, in any
 file. The only em-dashes in the repo are the two empty-slot placeholder glyphs in the History
 menu (dictate.py), which are UI typography, not prose.
 

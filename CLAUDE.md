@@ -68,6 +68,9 @@ There is no test suite and no linter config. Verification is manual: run the app
 - No credentials anywhere; there are none to add.
 - **Keep all MLX inference (Whisper + LLM) behind `MLX_LOCK`.** Any new code path that calls
   into MLX must take the lock.
+- **All mlx-lm work (import, load, generate) runs on `_LLM_THREAD` in modes.py.** mlx-lm's
+  generation stream is thread-local, so a call from any other thread fails with "There is no
+  Stream(gpu, N) in current thread". Go through `run_llm` / `preload_llm`.
 - **Any worker that mutates UI state or pastes must respect the `is_stale()` / generation
   guard in `Dictation`.** It was the fix for the stuck-recording bug; do not remove it.
 - **AppKit only on the main thread.** Any UI change (status item, menu titles) triggered from

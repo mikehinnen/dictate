@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from typing import ClassVar
 
 # MLX is not thread-safe for concurrent GPU eval (mlx#2133). One process-wide
@@ -36,6 +37,13 @@ LLM_MODEL = "mlx-community/gemma-4-e4b-it-4bit"
 _llm_model = None
 _llm_tokenizer = None
 _llm_loaded = False
+
+# mlx-lm creates its generation stream per thread at import time
+# (mx.new_thread_local_stream), so mlx_lm must be imported, loaded and run on
+# one and the same thread: generating anywhere else fails with "There is no
+# Stream(gpu, N) in current thread". This single worker owns the LLM;
+# preload_llm and run_llm hand their work to it and wait for the result.
+_LLM_THREAD = ThreadPoolExecutor(max_workers=1, thread_name_prefix="llm")
 
 
 def _fetch_llm_weights() -> None:
@@ -95,14 +103,19 @@ def preload_llm() -> None:
     loaded. Intended for background warmup when the user switches to an
     LLM-backed mode, so the first real transcription doesn't pay cold-start."""
     try:
-        _ensure_llm()
+        _LLM_THREAD.submit(_ensure_llm).result()
     except Exception as e:  # noqa: BLE001
         print(f"[llm] preload error: {e}", file=sys.stderr)
 
 
 def run_llm(system: str, user: str, max_tokens: int = 512) -> str:
-    """Run a chat completion against the local LLM. Returns the assistant
-    response string (trimmed)."""
+    """Run a chat completion against the local LLM on the LLM thread.
+    Returns the assistant response string (trimmed)."""
+    return _LLM_THREAD.submit(_generate, system, user, max_tokens).result()
+
+
+def _generate(system: str, user: str, max_tokens: int) -> str:
+    """run_llm's body. Runs only on _LLM_THREAD, see there."""
     from mlx_lm import generate as _mlx_generate  # type: ignore[import-not-found]
 
     model, tokenizer = _ensure_llm()

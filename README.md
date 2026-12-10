@@ -36,12 +36,12 @@ transformation. Pick one under 🎤 → "Mode":
 | **Plain** | Paste the raw transcription (default). | none |
 | **Translate** | Translate whatever you dictate (German / Swiss German / English / …) into English. Forces Whisper into auto-detect so you can speak a different language than the menu's Language setting. | Local LLM |
 
-The LLM used by Translate is `mlx-community/Meta-Llama-3.1-8B-Instruct-4bit`
+The LLM used by Translate is `mlx-community/gemma-4-e4b-it-4bit`
 (~5 GB, runs on Apple Silicon via MLX). It **downloads lazily on first
 use**, on a background thread, into the HuggingFace cache
 (`~/.cache/huggingface/hub/`). The download runs outside `MLX_LOCK`, so
 dictation in Plain mode keeps working while it fetches; only Translate
-waits for it. After that it's ~2–4 s per transformation.
+waits for it. After that it's ~0.5–1 s per transformation.
 Plain never touches the LLM.
 
 Switching to Translate kicks off a **background preload** of the LLM,
@@ -75,7 +75,7 @@ from HuggingFace, cached locally afterwards:
 | Model | Size | Downloaded when | Cache location |
 |---|---|---|---|
 | Whisper (`whisper-large-v3-turbo-german-f16`) | ~1.5 GB | Setup (`--download`) or first recording | `~/.cache/huggingface/hub/models--mlx-community--whisper-*` |
-| LLM (`Meta-Llama-3.1-8B-Instruct-4bit`) | ~5 GB | First use of Translate | `~/.cache/huggingface/hub/models--mlx-community--Meta-Llama-*` |
+| LLM (`gemma-4-e4b-it-4bit`) | ~5 GB | First use of Translate | `~/.cache/huggingface/hub/models--mlx-community--gemma-4-*` |
 
 After both are cached, you can cut the network entirely and the app
 keeps working. Quick proof: toggle Wi-Fi off, dictate something, use
@@ -194,7 +194,7 @@ forever. To force-refresh:
 
 ```sh
 rm -rf ~/.cache/huggingface/hub/models--mlx-community--whisper-large-v3-turbo-german-f16
-rm -rf ~/.cache/huggingface/hub/models--mlx-community--Meta-Llama-3.1-8B-Instruct-4bit
+rm -rf ~/.cache/huggingface/hub/models--mlx-community--gemma-4-e4b-it-4bit
 ```
 
 The next app launch (Whisper) / mode use (LLM) re-downloads. Rarely
@@ -208,8 +208,12 @@ on major fixes.
 MODEL = "mlx-community/whisper-large-v3-mlx"   # full decoder, slower
 
 # modes.py
-LLM_MODEL = "mlx-community/Llama-3.2-3B-Instruct-4bit"  # smaller, faster
+LLM_MODEL = "mlx-community/gemma-4-e2b-it-4bit"  # smaller, faster
 ```
+
+Gemma 4 and Qwen3.x think by default and would paste their reasoning;
+`run_llm` passes `enable_thinking=False` to the chat template, which
+templates without that flag ignore.
 
 Any `mlx-community/*` model on HuggingFace works. Bigger models →
 better output but more RAM + slower inference + larger download.

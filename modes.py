@@ -29,7 +29,9 @@ MLX_LOCK = threading.Lock()
 # Local LLM (lazy-loaded, shared across LLM-backed modes)
 # ============================================================================
 
-LLM_MODEL = "mlx-community/Meta-Llama-3.1-8B-Instruct-4bit"
+# Picked 2026-12-10 over Llama-3.1-8B and Qwen3.5-9B on real dictations:
+# 2.4x faster, fewest translation errors, Llama answered instead of translating.
+LLM_MODEL = "mlx-community/gemma-4-e4b-it-4bit"
 
 _llm_model = None
 _llm_tokenizer = None
@@ -109,8 +111,11 @@ def run_llm(system: str, user: str, max_tokens: int = 512) -> str:
         {"role": "system", "content": system},
         {"role": "user", "content": user},
     ]
+    # enable_thinking=False: Gemma 4 and Qwen3.x templates otherwise emit a
+    # reasoning block before the answer, which would be pasted verbatim.
+    # Templates without the flag ignore it.
     prompt = tokenizer.apply_chat_template(
-        messages, tokenize=False, add_generation_prompt=True
+        messages, tokenize=False, add_generation_prompt=True, enable_thinking=False
     )
     # mlx-lm.generate: synchronous, returns the generated text only
     # (without the prompt). verbose=False silences its progress prints.

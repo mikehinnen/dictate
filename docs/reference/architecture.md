@@ -32,8 +32,14 @@ The single entrypoint and the bulk of the logic.
   would otherwise prompt the next one, at the price that `VOCABULARY` only biases the first
   30 s) and drops segments above `COMPRESSION_RATIO_MAX` (2.4), the repetition loops Whisper
   keeps when all temperature fallbacks fail.
-- `insert_text(text)`: saves the clipboard, writes the text, simulates Cmd+V via
-  a Quartz `CGEventPost` (fixed keycode, no layout lookup), then restores the old clipboard (best effort, plain text only).
+- `insert_text(text)`: snapshots the clipboard (`clipboard_snapshot`: every item and type,
+  so images and rich text survive), writes the text with the nspasteboard.org markers that
+  clipboard history tools skip (`clipboard_write_transient`), simulates Cmd+V via a Quartz
+  `CGEventPost` (fixed keycode, no layout lookup), then restores the snapshot. Two cases
+  leave the clipboard alone: the change count moved since our write (the user copied
+  something meanwhile, their content wins), or the old content was listed but not readable
+  (restoring an empty snapshot would wipe it). `_insert_text_plain` is the plain-text path
+  for the `pbcopy`/`pbpaste` fallback.
   `PASTE_DELAY_AFTER` (0.40 s) is deliberately generous because slow apps (Slack, Notion) drop
   the paste otherwise.
 - Clipboard access uses `NSPasteboard` (via pyobjc, shipped with rumps) with a

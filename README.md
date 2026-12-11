@@ -356,8 +356,10 @@ needs bundle context.
 - Recordings are capped at 120 s (`MAX_RECORDING_SECONDS`).
 - Cancel-during-transcription is *best effort*: MLX can't be stopped
   mid-flight; the result is simply discarded.
-- When pasting, the clipboard is briefly overwritten and then restored
-  (best effort, plain text only, images/rich text may be lost).
+- When pasting, the clipboard is briefly overwritten and then restored with
+  everything it held (text, rich text, images). If you copy something during
+  that moment, your copy stays. The dictation is marked so clipboard history
+  tools skip it.
 - The history is in-memory only; it's empty after each app restart.
 
 ## License

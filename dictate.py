@@ -16,8 +16,8 @@ Menubar icon shows state:
 
 Menu contains: Start/Stop toggle, History (last 5 -- click copies to
 clipboard), Mode (Plain/Translate), Language (German/English/Auto-detect),
-"Play sounds" (off by default), "Launch at login" (macOS 13+), and a model
-info line.
+"Play sounds" (off by default), "Launch at login" (macOS 13+), "Reset
+permissions...", and a model info line.
 
 First-time setup:
     uv sync                                    # install dependencies
@@ -432,6 +432,40 @@ def check_input_monitoring_permission() -> bool | None:
     except Exception as e:  # noqa: BLE001
         print(f"[permissions] Input Monitoring check unavailable: {e}", file=sys.stderr)
         return None
+
+
+BUNDLE_ID = "ch.hinn.dictate"
+# tccutil service names of the three grants, in the order of the panes the
+# user has to visit afterwards.
+TCC_SERVICES: tuple[tuple[str, str], ...] = (
+    ("ListenEvent", "Input Monitoring"),
+    ("Accessibility", "Accessibility"),
+    ("Microphone", "Microphone"),
+)
+
+
+def reset_permissions() -> list[str]:
+    """Removes this bundle's entries from the three Privacy panes via
+    tccutil. After a rebuild or a move, TCC keeps an entry that looks
+    enabled but no longer matches the app, and only removing it helps.
+    Returns the pane names whose reset failed."""
+    failed: list[str] = []
+    for service, pane in TCC_SERVICES:
+        try:
+            r = subprocess.run(
+                ["/usr/bin/tccutil", "reset", service, BUNDLE_ID],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            ok = r.returncode == 0
+            detail = (r.stderr or r.stdout).strip()
+        except Exception as e:  # noqa: BLE001
+            ok, detail = False, str(e)
+        print(f"[permissions] tccutil reset {service}: {'ok' if ok else 'FAILED'} {detail}")
+        if not ok:
+            failed.append(pane)
+    return failed
 
 
 # ============================================================================
@@ -992,6 +1026,11 @@ class DictateApp(rumps.App):
         if self._login_item is not None:
             menu += [self._login_item]
         menu += [
+            rumps.MenuItem(
+                "Reset permissions...", callback=self._on_reset_permissions
+            )
+        ]
+        menu += [
             None,
             # The global hotkey is already shown in the toggle item; an info
             # row would be duplicate.
@@ -1174,6 +1213,35 @@ class DictateApp(rumps.App):
                 title="Launch at login",
                 message=f"Could not {'enable' if enable else 'disable'} login item:\n{err}",
             )
+
+    def _on_reset_permissions(self, _sender) -> None:
+        panes = ", ".join(pane for _, pane in TCC_SERVICES)
+        if not rumps.alert(
+            title="Reset permissions",
+            message=(
+                f"This removes Dictate from {panes}. Hotkey, paste and "
+                "recording stop working until you add Dictate.app again in "
+                "each pane and restart it.\n\nUse it after a rebuild or a "
+                "move, when an entry looks enabled but does nothing."
+            ),
+            ok="Reset",
+            cancel="Cancel",
+        ):
+            return
+        failed = reset_permissions()
+        subprocess.Popen([
+            "open",
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent",
+        ])
+        rumps.alert(
+            title="Reset permissions",
+            message=(
+                (f"Reset failed for: {', '.join(failed)}. See the log.\n\n" if failed else "")
+                + f"Now add Dictate.app in {panes} (System Settings > "
+                "Privacy & Security), toggle it on, then quit and reopen "
+                "Dictate."
+            ),
+        )
 
     # ---------- History ----------
 

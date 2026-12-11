@@ -5,8 +5,9 @@ Split out of `CLAUDE.md` on 2026-09-13, content unchanged.
 - **TCC grants on this unsigned app are path-bound AND cdhash-bound.** Moving or renaming the
   `.app` (or a parent folder) silently invalidates Microphone / Accessibility / Input
   Monitoring, with no re-prompt. So does rebuilding via `build.sh` (fresh cdhash). Fix each
-  time: remove and re-add `Dictate.app` in the three Privacy panes, then restart. Nuclear
-  reset: `tccutil reset ListenEvent ch.hinn.dictate` (and `Accessibility`, `Microphone`).
+  time: remove and re-add `Dictate.app` in the three Privacy panes, then restart. The
+  menu item "Reset permissions..." does the removal for all three (`reset_permissions()`,
+  `tccutil reset <service> ch.hinn.dictate`); re-adding stays manual, there is no API for it.
 - **Three separate TCC categories are needed and granting one does not grant another:**
   Microphone (capture), Accessibility (simulate Cmd+V), Input Monitoring (global hotkey).
   Startup logs which are missing.

@@ -16,6 +16,7 @@ Double-click `Dictate.app` → 🎤 icon appears in the menu bar (top right).
 | Copy a past transcription | 🎤 → "History" → click entry (text is put on the clipboard) |
 | Toggle start/stop sounds | 🎤 → "Play sounds" (off by default) |
 | Launch at login | 🎤 → "Launch at login" (checkbox) |
+| Clear stale permission entries | 🎤 → "Reset permissions..." (after a rebuild or a move, then re-add the app) |
 | See state | Icon: 🎤 idle · 🔴 recording · ⏳ transcribing |
 | Quit | 🎤 → "Quit" (or `⌘Q` while the menu is open) |
 
@@ -300,9 +301,9 @@ Or open `Console.app`.
   may still look present and toggled on but be non-functional. The rebuild
   also drops the login item; re-enable it from the Dictate menu. Fix: remove the entry
   (`−`), re-add the current `Dictate.app` (`+`), toggle on, restart the
-  app. Nuclear option: `tccutil reset ListenEvent ch.hinn.dictate &&
-  tccutil reset Accessibility ch.hinn.dictate && tccutil reset Microphone
-  ch.hinn.dictate` followed by manual re-add.
+  app. Shortcut for the removal: 🎤 → "Reset permissions..." runs
+  `tccutil reset` for `ListenEvent`, `Accessibility` and `Microphone` on
+  `ch.hinn.dictate` and opens the Privacy pane; the re-add stays manual.
 - **App log shows `[permissions] Accessibility: MISSING` or `Input
   Monitoring: MISSING`** → exact fix the log describes. Both are
   separate TCC categories; granting one does not grant the other.

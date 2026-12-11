@@ -77,11 +77,14 @@ The single entrypoint and the bulk of the logic.
   printed at startup. Accessibility is required to simulate Cmd+V; Input Monitoring (queried
   via `IOHIDCheckAccess`) is a separate TCC category required for the listener to receive real
   key events. Missing either fails silently at runtime, hence the explicit startup logging.
+- `reset_permissions()`: runs `tccutil reset` for `ListenEvent`, `Accessibility` and
+  `Microphone` on `BUNDLE_ID`, behind the "Reset permissions..." menu item and a confirm
+  dialog. For the stale-entry case after a rebuild or a move.
 - Login item helpers (`login_item_status`, `set_login_item`): shell out to the Swift launcher
   binary, because `SMAppService` needs `Bundle.main` to be the `.app`, which a Python child
   process is not.
 - `DictateApp(rumps.App)`: builds the menu (Start/Stop toggle, History, Mode, Language, Play
-  sounds, Launch at login, model info, Quit). Menu items have no `key=` equivalents because
+  sounds, Launch at login, Reset permissions, model info, Quit). Menu items have no `key=` equivalents because
   NSStatusItem key equivalents only fire while the menu is open; the real hotkey is the pynput
   listener. Starts the listener thread and a background model preload thread. The "Launch at
   login" item is omitted entirely when the launcher binary is absent.

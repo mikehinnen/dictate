@@ -103,6 +103,8 @@ thread. Ported from Blitztext, see `THIRD_PARTY_NOTICES.md`.
   regex. Whole words, case-insensitive, spaces and hyphens between the spoken words
   interchangeable, longer rules first. Runs before the mode, so the LLM already sees the
   right spelling. It complements `VOCABULARY`, which only biases the first 30 s.
+- `frame_for_edit` / `unwrap_edit` / `edit_problem`: the string side of `run_edit` in
+  modes.py.
 
 ## audio.py
 
@@ -144,6 +146,12 @@ selected at runtime via the menubar.
   cache first (`local_files_only=True`, no Hub round trip, works offline), and only a genuine
   miss hits the network. Keeps a cold-cache download out of the lock, which would otherwise
   stall every Whisper transcription for the whole ~5 GB transfer.
+- `run_edit(system, lead, transcript)`: `run_llm` for modes that edit the transcript and must
+  never answer it. Frames the transcript between the `EDIT_START` / `EDIT_END` markers from
+  textrules.py and adds `EDIT_FRAMING_RULE` to the system prompt, then rejects an output that
+  is clearly no edit (`edit_problem`: empty, markers echoed, a refusal the speaker did not
+  dictate) by raising, so `safe_transform` pastes the transcript instead. New LLM modes go
+  through this, not through `run_llm` directly.
 - `Mode` base class, `PlainMode` (no-op default), `TranslateMode` (any language to English via
   the LLM). `MODES` is the ordered registry the menu renders; `MODES[0]` (Plain) is the
   default.

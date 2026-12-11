@@ -2,7 +2,7 @@
 
 ## Blitztext
 
-`textrules.py` ports rules and phrase lists from
+`textrules.py` and `run_edit` in `modes.py` port rules and phrase lists from
 [Blitztext](https://github.com/cmagnussen/blitztext-app) to Python. No Blitztext branding or
 assets are used.
 

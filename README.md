@@ -14,6 +14,7 @@ Double-click `Dictate.app` → 🎤 icon appears in the menu bar (top right).
 | Pick a post-processing mode | 🎤 → "Mode" → Plain / Translate |
 | Switch language | 🎤 → "Language" → German / English / Auto-detect |
 | Copy a past transcription | 🎤 → "History" → click entry (text is put on the clipboard) |
+| Fit the text to where the cursor is | 🎤 → "Fit text at cursor" (on by default) |
 | Toggle start/stop sounds | 🎤 → "Play sounds" (off by default) |
 | Launch at login | 🎤 → "Launch at login" (checkbox) |
 | Clear stale permission entries | 🎤 → "Reset permissions..." (after a rebuild or a move, then re-add the app) |
@@ -23,6 +24,16 @@ Double-click `Dictate.app` → 🎤 icon appears in the menu bar (top right).
 After each live transcription the text is pasted into the focused window via
 `⌘V`. Example flow in TextEdit: place cursor → `⌘⇧9` → speak → `⌘⇧9` → text
 appears.
+
+With **Fit text at cursor** on, the edges of a dictation follow the text
+around the cursor: a space where two words would touch, a capital at the
+start of a sentence, `und dann` instead of `Und dann` mid-sentence, and no
+final period when the sentence goes on after the cursor. For that the app
+reads up to 200 characters before and 50 after the cursor through the
+Accessibility permission it already has. That text is used for the fit and
+then dropped, it is neither logged nor stored. Password fields and terminals
+are never read, and in apps that do not expose their text (most Electron
+apps) the dictation is pasted as is.
 
 **History entries don't auto-paste**: clicking them just copies the text to
 the clipboard so you can `⌘V` it wherever you want.
@@ -68,6 +79,7 @@ Nothing about your audio or text ever leaves the machine during use.
 | Audio → text (Whisper transcription) | Local (MLX, Apple Silicon) | No |
 | Text → text (Plain mode) | No processing at all | No |
 | Text → text (Translate mode) | Local LLM (MLX, Apple Silicon) | No |
+| Text around the cursor → fit (optional) | Local (Accessibility API), not logged or stored | No |
 | Text → focused app (paste via `⌘V`) | Local (pynput → Quartz) | No |
 
 **The only network activity is one-time downloads** of the two models

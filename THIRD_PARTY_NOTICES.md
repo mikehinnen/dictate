@@ -2,8 +2,8 @@
 
 ## Blitztext
 
-`textrules.py`, `run_edit` in `modes.py` and the clipboard snapshot in `dictate.py` port
-rules and phrase lists from
+`textrules.py`, `focus.py`, `run_edit` in `modes.py` and the clipboard snapshot in
+`dictate.py` port rules and phrase lists from
 [Blitztext](https://github.com/cmagnussen/blitztext-app) to Python. No Blitztext branding or
 assets are used.
 

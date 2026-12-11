@@ -225,3 +225,134 @@ def edit_problem(output: str, source: str) -> str | None:
     if contains_refusal(text) and not contains_refusal(source):
         return "model declined instead of editing"
     return None
+
+
+# ============================================================================
+# Fit at the cursor
+# ============================================================================
+
+# Words that are lowercase mid-sentence. Nouns keep their capital, and so do
+# "Sie", "Ihr" and "I", whose meaning depends on it. Spelt the Swiss way
+# ("ausserdem"): fit_insertion runs after the ss-normalization.
+FUNCTION_WORDS: frozenset[str] = frozenset({
+    # German
+    "aber", "als", "also", "am", "an", "auch", "auf", "aus", "ausserdem",
+    "bei", "bin", "bis", "bitte", "da", "dabei", "dafür", "damit", "danach",
+    "dann", "darum", "das", "dass", "dein", "deine", "dem", "den", "denn",
+    "der", "des", "deshalb", "die", "dies", "diese", "diesem", "diesen",
+    "dieser", "dieses", "doch", "du", "durch", "eigentlich", "ein", "eine",
+    "einem", "einen", "einer", "eines", "er", "es", "etwa", "falls", "für",
+    "gegen", "gerade", "gern", "gerne", "heute", "hier", "ich", "im", "in",
+    "ins", "ist", "ja", "jetzt", "kein", "keine", "man", "mein", "meine",
+    "mit", "nach", "natürlich", "nicht", "noch", "nun", "nur", "ob", "oder",
+    "ohne", "schon", "sehr", "sind", "so", "sonst", "sowie", "statt",
+    "trotzdem", "um", "und", "uns", "unser", "unsere", "unter", "vielleicht",
+    "vom", "von", "vor", "war", "was", "weil", "wenn", "wer", "wie", "wir",
+    "wo", "zu", "zum", "zur", "zwar",
+    # English
+    "a", "about", "after", "also", "and", "are", "as", "at", "be", "because",
+    "but", "by", "for", "from", "if", "is", "it", "its", "just", "maybe",
+    "my", "not", "of", "on", "or", "our", "than", "that", "the", "then",
+    "there", "these", "they", "this", "those", "to", "we", "what", "when",
+    "where", "which", "while", "who", "with", "you", "your",
+})
+
+
+def _is_word_char(c: str) -> bool:
+    return c.isalpha() or c.isdigit()
+
+
+def _trimmed_before(before: str) -> str:
+    """Text before the cursor without trailing spaces; line breaks stay."""
+    return before.rstrip(" \t ")
+
+
+def _starts_sentence(before: str) -> bool:
+    trimmed = _trimmed_before(before)
+    return not trimmed or trimmed[-1] in "\n\r.!?…"
+
+
+def _continues_sentence(before: str) -> bool:
+    trimmed = _trimmed_before(before)
+    return bool(trimmed) and (_is_word_char(trimmed[-1]) or trimmed[-1] in ",;-–")
+
+
+def _sentence_continues(after: str) -> bool:
+    """The text after the cursor goes on with a lowercase word on the line."""
+    rest = after.lstrip(" \t")
+    return bool(rest) and rest[0].isalpha() and rest[0].islower()
+
+
+def _ends_with_word(text: str) -> bool:
+    """The word before the final period has at least four letters, so
+    "usw." and "z. B." keep theirs."""
+    m = re.search(r"[^\W\d_]+$", text[:-1])
+    return m is not None and len(m.group()) >= 4
+
+
+def _needs_space_before(text: str, before: str) -> bool:
+    if not before or before[-1].isspace() or not text:
+        return False
+    previous, first = before[-1], text[0]
+    if first in ",.;:!?)]}…":
+        return False
+    if previous in "([{„‚@#_":
+        return False
+    before_previous = before[-2] if len(before) >= 2 else None
+    stands_alone = (
+        before_previous is None
+        or before_previous.isspace()
+        or before_previous in "([{"
+    )
+    # "gut - und" is a dash and wants a space, "E-" or "und/" join the next word.
+    if previous in "-/–":
+        return stands_alone
+    # A quote opens when nothing or a space comes before it.
+    if previous in "\"'“‘«»":
+        return not stands_alone
+    return True
+
+
+def _lowercase_function_word(text: str) -> str:
+    """ "Und dann" becomes "und dann" after "Ich gehe heim"."""
+    m = re.match(r"[^\W\d_]+", text)
+    if not m:
+        return text
+    word = m.group()
+    if (
+        word[0].isupper()
+        and all(c.islower() for c in word[1:])
+        and word.lower() in FUNCTION_WORDS
+    ):
+        return word[0].lower() + text[1:]
+    return text
+
+
+def fit_insertion(text: str, before: str, after: str) -> str:
+    """Fits a dictation into the text around the cursor: a space where words
+    would touch, a capital at a sentence start, a lowercase function word
+    mid-sentence, and no period where the sentence goes on. Only the edges
+    of the dictation change."""
+    result = text.strip()
+    if not result:
+        return text
+
+    if _starts_sentence(before):
+        if result[0].islower():
+            result = result[0].upper() + result[1:]
+    elif _continues_sentence(before):
+        result = _lowercase_function_word(result)
+
+    if _needs_space_before(result, before):
+        result = " " + result
+
+    if after:
+        following = after[0]
+        if result.endswith(".") and (
+            following in ".,;:!?"
+            or (_sentence_continues(after) and _ends_with_word(result))
+        ):
+            result = result[:-1]
+        if _is_word_char(following) or following in "„(":
+            result += " "
+    return result

@@ -8,7 +8,8 @@ Split out of `CLAUDE.md` on 2026-09-13, content unchanged.
 
 Data flow: hotkey -> `Dictation.toggle()` -> `record_audio()` (AVAudioEngine) ->
 `transcribe()` (MLX-Whisper) -> `drop_invented()` and `Replacements` (textrules.py) ->
-`safe_transform()` (mode, optional LLM) -> ss-normalization -> `insert_text()` (clipboard + simulated Cmd+V).
+`safe_transform()` (mode, optional LLM) -> ss-normalization -> `fit_insertion()` against
+`read_focused_field()` (focus.py) -> `insert_text()` (clipboard + simulated Cmd+V).
 
 ## dictate.py
 
@@ -89,8 +90,8 @@ The single entrypoint and the bulk of the logic.
 - Login item helpers (`login_item_status`, `set_login_item`): shell out to the Swift launcher
   binary, because `SMAppService` needs `Bundle.main` to be the `.app`, which a Python child
   process is not.
-- `DictateApp(rumps.App)`: builds the menu (Start/Stop toggle, History, Mode, Language, Play
-  sounds, Launch at login, Reset permissions, model info, Quit). Menu items have no `key=` equivalents because
+- `DictateApp(rumps.App)`: builds the menu (Start/Stop toggle, History, Mode, Language, Fit
+  text at cursor, Play sounds, Launch at login, Reset permissions, model info, Quit). Menu items have no `key=` equivalents because
   NSStatusItem key equivalents only fire while the menu is open; the real hotkey is the pynput
   listener. Starts the listener thread and a background model preload thread. The "Launch at
   login" item is omitted entirely when the launcher binary is absent.
@@ -114,6 +115,33 @@ thread. Ported from Blitztext, see `THIRD_PARTY_NOTICES.md`.
   right spelling. It complements `VOCABULARY`, which only biases the first 30 s.
 - `frame_for_edit` / `unwrap_edit` / `edit_problem`: the string side of `run_edit` in
   modes.py.
+- `fit_insertion(text, before, after)`: fits the edges of a dictation into the text around
+  the cursor. A space where words would touch, a capital at a sentence start, a lowercase
+  `FUNCTION_WORDS` entry mid-sentence ("Und dann" after "Ich gehe heim"), no final period
+  where the sentence goes on. Nouns, "Sie" and "I" keep their capital. Runs last, after the
+  ss-normalization, so `FUNCTION_WORDS` is spelt the Swiss way. History keeps the unfitted
+  text.
+
+## focus.py
+
+`read_focused_field()` returns the text before and after the cursor (or selection) of the
+focused field in the frontmost app, via the Accessibility API the app already needs for the
+simulated Cmd+V. It answers `None` whenever it is not sure, and the dictation is then
+pasted unchanged.
+
+- Never read: password fields (`AXSecureTextField` subrole) and terminals
+  (`SKIP_BUNDLE_IDS`). A terminal reports its whole screen as the field value with the
+  cursor somewhere in the padding (iTerm2: 404 characters "after" an empty prompt).
+- `AX_TIMEOUT_SECONDS` (0.12) is set once for the whole process via
+  `AXUIElementSetMessagingTimeout`. Without it a hung app holds a dictation for the system
+  default of six seconds.
+- Chromium and Firefox build their web accessibility tree only on request, so
+  `MANUAL_ACCESSIBILITY_BUNDLE_IDS` get `AXManualAccessibility` set first. Electron apps
+  (Slack, VS Code) are not in that list and are pasted unchanged.
+- `around()` cuts in UTF-16 units, which is what Accessibility reports. Cutting by Python
+  code points would shift after an emoji.
+- At most `BEFORE_LIMIT` / `AFTER_LIMIT` characters are kept, and none of it is logged or
+  stored. Only the fitted dictation appears in the log, as `[fit]`.
 
 ## audio.py
 

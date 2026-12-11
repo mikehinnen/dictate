@@ -13,7 +13,7 @@ menu (dictate.py), which are UI typography, not prose.
 ## Read on demand
 
 - `docs/reference/architecture.md`: the per-module walkthrough (dictate.py, textrules.py,
-  audio.py, modes.py, the Swift launcher) and the data flow
+  focus.py, audio.py, modes.py, the Swift launcher) and the data flow
 - `docs/reference/gotchas.md`: TCC grants, Secure Input, runtime tunables, doc invariants
 
 ## Project
@@ -66,6 +66,8 @@ There is no test suite and no linter config. Verification is manual: run the app
 - Read-only-by-default posture from the workspace applies: do not push config, do not add
   cloud calls, keep everything on-device.
 - No credentials anywhere; there are none to add.
+- **Text read from the focused field (focus.py) is never logged, stored or put in history.**
+  It is someone's document. Only the fitted dictation may appear in the log.
 - **Keep all MLX inference (Whisper + LLM) behind `MLX_LOCK`.** Any new code path that calls
   into MLX must take the lock.
 - **All mlx-lm work (import, load, generate) runs on `_LLM_THREAD` in modes.py.** mlx-lm's

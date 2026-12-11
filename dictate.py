@@ -16,8 +16,9 @@ Menubar icon shows state:
 
 Menu contains: Start/Stop toggle, History (last 5 -- click copies to
 clipboard), Mode (Plain/Translate), Language (German/English/Auto-detect),
-"Play sounds" (off by default), "Launch at login" (macOS 13+), "Reset
-permissions...", and a model info line.
+"Fit text at cursor" (on by default), "Play sounds" (off by default),
+"Launch at login" (macOS 13+), "Reset permissions...", and a model info
+line.
 
 First-time setup:
     uv sync                                    # install dependencies
@@ -69,7 +70,8 @@ from audio import (
     record_audio,
 )
 from modes import MLX_LOCK, MODES, Mode, preload_llm, safe_transform
-from textrules import Replacements, drop_invented
+from focus import read_focused_field
+from textrules import Replacements, drop_invented, fit_insertion
 
 # ============================================================================
 # Configuration
@@ -631,6 +633,7 @@ class Dictation:
         history_callback: Callable[[str], None],
         mode_getter: Callable[[], Mode],
         sounds_getter: Callable[[], bool],
+        fit_getter: Callable[[], bool] = lambda: True,
     ) -> None:
         self._thread: threading.Thread | None = None
         # Per-worker events live on the worker; these instance attrs always
@@ -650,6 +653,7 @@ class Dictation:
         self._history_callback = history_callback
         self._mode_getter = mode_getter
         self._sounds_getter = sounds_getter
+        self._fit_getter = fit_getter
 
     def _play(self, path: str) -> None:
         """Play a system sound only if the user opted in via the menu."""
@@ -823,7 +827,16 @@ class Dictation:
             text = text.replace("ß", "ss").replace("ẞ", "SS")
 
             if text:
+                # History keeps the text as said; the fit below belongs to
+                # this one cursor position only.
                 self._history_callback(text)
+                if self._fit_getter():
+                    field = read_focused_field()
+                    if field is not None:
+                        fitted = fit_insertion(text, field.before, field.after)
+                        if fitted != text:
+                            print(f"[fit] (gen {gen}) pasting as {fitted!r}")
+                            text = fitted
                 insert_text(text)
         except Exception as e:  # noqa: BLE001
             print(f"[rec] Error (gen {gen}): {e}", file=sys.stderr)
@@ -1083,6 +1096,13 @@ class DictateApp(rumps.App):
             self._mode_items[mode.id] = item
             mode_menu.add(item)
 
+        # Fit at cursor toggle
+        self._fit_enabled: bool = True
+        self._fit_item = rumps.MenuItem(
+            "Fit text at cursor", callback=self._on_fit_toggle
+        )
+        self._fit_item.state = 1
+
         # Sounds toggle
         self._sounds_item = rumps.MenuItem(
             "Play sounds", callback=self._on_sounds_toggle
@@ -1106,6 +1126,7 @@ class DictateApp(rumps.App):
             mode_menu,
             language_menu,
             None,
+            self._fit_item,
             self._sounds_item,
         ]
         if self._login_item is not None:
@@ -1134,6 +1155,7 @@ class DictateApp(rumps.App):
             history_callback=self._add_to_history,
             mode_getter=lambda: self._mode,
             sounds_getter=lambda: self._sounds_enabled,
+            fit_getter=lambda: self._fit_enabled,
         )
         self._listener_thread = threading.Thread(
             target=run_listener, args=(self.dictation,), daemon=True
@@ -1279,6 +1301,11 @@ class DictateApp(rumps.App):
             if mode.id != "plain":
                 threading.Thread(target=preload_llm, daemon=True).start()
         return handler
+
+    def _on_fit_toggle(self, sender) -> None:
+        self._fit_enabled = sender.state == 0  # currently off -> turn on
+        sender.state = 1 if self._fit_enabled else 0
+        print(f"[fit] {'enabled' if self._fit_enabled else 'disabled'}")
 
     def _on_sounds_toggle(self, sender) -> None:
         self._sounds_enabled = sender.state == 0  # currently off -> turn on

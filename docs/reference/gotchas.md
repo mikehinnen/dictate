@@ -28,7 +28,10 @@ Split out of `CLAUDE.md` on 2026-09-13, content unchanged.
   off for an A/B.
 - The energy gate (`GATE_*` in dictate.py) is tuned on synthetic audio: room noise at rms
   0.002 to 0.005 is dropped whole, `say` speech down to rms 0.005 survives. Every decision is
-  logged as a `[gate] floor=... threshold=...` line. If a quiet word onset gets clipped, raise
+  logged as a `[gate] floor=... threshold=...` line. The threshold is capped at
+  `GATE_LOUD_RMS` (0.01): a recording without pauses has no quiet fifth, its floor is speech
+  itself, and 3x that measured a 10 s sentence as runs of at most 0.75 s. The price is that
+  steady noise louder than rms 0.01 now counts as speech. If a quiet word onset gets clipped, raise
   `GATE_PAD_SECONDS` or lower `GATE_FLOOR_FACTOR`; if noise still gets through (a click or a
   door counts as speech if it lasts 150 ms), raise `GATE_MIN_SPEECH_FRAMES`.
 - Runtime tunables are constants at the top of dictate.py (`MODEL`, `DEFAULT_LANGUAGE`,

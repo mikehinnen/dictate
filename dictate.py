@@ -128,6 +128,7 @@ COMPRESSION_RATIO_MAX = 2.4
 GATE_FRAME = 480                 # 30 ms at 16 kHz
 GATE_FLOOR_FACTOR = 3.0          # speech frame = louder than 3x the floor
 GATE_MIN_RMS = 0.003             # never call anything this quiet speech
+GATE_LOUD_RMS = 0.01             # always speech (about -40 dBFS), see below
 GATE_MIN_SPEECH_FRAMES = 5       # < 150 ms of speech total -> nothing said
 GATE_MERGE_SECONDS = 1.0         # pauses shorter than this stay in
 GATE_PAD_SECONDS = 0.3           # kept before/after each speech run
@@ -229,7 +230,7 @@ def keep_speech(audio: np.ndarray) -> tuple[np.ndarray, float]:
     no_speech_prob does not flag it. So speechless audio must not reach it.
     Frames louder than GATE_FLOOR_FACTOR x the noise floor (the 20th
     percentile of frame RMS, i.e. the quiet parts of this recording) count
-    as speech. Speech runs closer than GATE_MERGE_SECONDS are merged, each
+    as speech, and so does anything above GATE_LOUD_RMS. Speech runs closer than GATE_MERGE_SECONDS are merged, each
     run gets GATE_PAD_SECONDS on both sides so quiet word onsets survive,
     and the runs are joined with GATE_JOIN_SECONDS of zeros. Returns an
     empty array when nothing in the recording rises above the floor.
@@ -243,7 +244,10 @@ def keep_speech(audio: np.ndarray) -> tuple[np.ndarray, float]:
     frames = audio[: n_frames * GATE_FRAME].reshape(n_frames, GATE_FRAME)
     frame_rms = np.sqrt(np.mean(frames**2, axis=1))
     floor = float(np.percentile(frame_rms, 20))
-    threshold = max(floor * GATE_FLOOR_FACTOR, GATE_MIN_RMS)
+    # Capped at GATE_LOUD_RMS: someone who talks without a pause lifts the
+    # 20th percentile to speech level, and 3x that would cut the quieter
+    # syllables and shorten the measured speech runs.
+    threshold = min(GATE_LOUD_RMS, max(floor * GATE_FLOOR_FACTOR, GATE_MIN_RMS))
     loud = np.flatnonzero(frame_rms > threshold)
     if len(loud) < GATE_MIN_SPEECH_FRAMES:
         print(

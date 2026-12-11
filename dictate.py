@@ -69,6 +69,7 @@ from audio import (
     record_audio,
 )
 from modes import MLX_LOCK, MODES, Mode, preload_llm, safe_transform
+from textrules import drop_invented
 
 # ============================================================================
 # Configuration
@@ -202,7 +203,25 @@ def _clipboard_write(text: str) -> None:
 # Transcription
 # ============================================================================
 
-def keep_speech(audio: np.ndarray) -> np.ndarray:
+def _longest_run_seconds(loud: np.ndarray) -> float:
+    """Seconds of the longest run in `loud` (indices of frames above the
+    speech threshold). Gaps of up to two frames are bridged, so a plosive
+    does not split a word."""
+    if len(loud) == 0:
+        return 0.0
+    longest = 0
+    start = prev = int(loud[0])
+    for f in loud[1:]:
+        f = int(f)
+        if f - prev > 3:
+            longest = max(longest, prev - start + 1)
+            start = f
+        prev = f
+    longest = max(longest, prev - start + 1)
+    return longest * GATE_FRAME / SAMPLE_RATE
+
+
+def keep_speech(audio: np.ndarray) -> tuple[np.ndarray, float]:
     """Cut the recording down to the stretches that carry speech.
 
     Whisper never ignores a window without speech: it hallucinates into it
@@ -213,10 +232,14 @@ def keep_speech(audio: np.ndarray) -> np.ndarray:
     as speech. Speech runs closer than GATE_MERGE_SECONDS are merged, each
     run gets GATE_PAD_SECONDS on both sides so quiet word onsets survive,
     and the runs are joined with GATE_JOIN_SECONDS of zeros. Returns an
-    empty array when nothing in the recording rises above the floor."""
+    empty array when nothing in the recording rises above the floor.
+
+    The second value is the longest unbroken run of speech in seconds. It
+    tells drop_invented() whether a "Vielen Dank." can have been said or
+    was written on a cough."""
     n_frames = len(audio) // GATE_FRAME
     if n_frames == 0:
-        return audio[:0]
+        return audio[:0], 0.0
     frames = audio[: n_frames * GATE_FRAME].reshape(n_frames, GATE_FRAME)
     frame_rms = np.sqrt(np.mean(frames**2, axis=1))
     floor = float(np.percentile(frame_rms, 20))
@@ -227,8 +250,9 @@ def keep_speech(audio: np.ndarray) -> np.ndarray:
             f"[gate] floor={floor:.6f} threshold={threshold:.6f}: only "
             f"{len(loud)} frame(s) above it"
         )
-        return audio[:0]
+        return audio[:0], 0.0
 
+    longest_run = _longest_run_seconds(loud)
     frame_sec = GATE_FRAME / SAMPLE_RATE
     merge = int(GATE_MERGE_SECONDS / frame_sec)
     pad = int(GATE_PAD_SECONDS * SAMPLE_RATE)
@@ -252,9 +276,10 @@ def keep_speech(audio: np.ndarray) -> np.ndarray:
     print(
         f"[gate] floor={floor:.6f} threshold={threshold:.6f}: kept "
         f"{sum(len(p) for p in pieces[::2]) / SAMPLE_RATE:.1f}s of "
-        f"{len(audio) / SAMPLE_RATE:.1f}s in {len(runs)} run(s)"
+        f"{len(audio) / SAMPLE_RATE:.1f}s in {len(runs)} run(s), longest "
+        f"speech run {longest_run:.2f}s"
     )
-    return np.concatenate(pieces)
+    return np.concatenate(pieces), longest_run
 
 
 def transcribe(
@@ -613,7 +638,7 @@ class Dictation:
                     file=sys.stderr,
                 )
                 return
-            audio = keep_speech(audio)
+            audio, longest_run = keep_speech(audio)
             if len(audio) == 0:
                 print(
                     "[gate] Nothing above the noise floor, skipping "
@@ -633,6 +658,13 @@ class Dictation:
                 print(f"[rec] Result discarded (cancelled, gen {gen}): {raw!r}")
                 return
             print(f"[text] (raw, gen {gen}) {raw!r}")
+            said = drop_invented(raw, longest_run)
+            if said != raw:
+                print(
+                    f"[filter] dropped invented text (longest speech run "
+                    f"{longest_run:.2f}s): {raw[len(said):].strip()!r}"
+                )
+                raw = said
 
             # Apply mode transform (Plain is a no-op)
             if raw and mode.id != "plain":

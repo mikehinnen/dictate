@@ -7,8 +7,8 @@
 Split out of `CLAUDE.md` on 2026-09-13, content unchanged.
 
 Data flow: hotkey -> `Dictation.toggle()` -> `record_audio()` (AVAudioEngine) ->
-`transcribe()` (MLX-Whisper) -> `safe_transform()` (mode, optional LLM) -> ss-normalization ->
-`insert_text()` (clipboard + simulated Cmd+V).
+`transcribe()` (MLX-Whisper) -> `drop_invented()` (textrules.py) -> `safe_transform()` (mode,
+optional LLM) -> ss-normalization -> `insert_text()` (clipboard + simulated Cmd+V).
 
 ## dictate.py
 
@@ -62,7 +62,8 @@ The single entrypoint and the bulk of the logic.
   percentile of frame RMS), merges runs closer than 1 s, pads each by 0.3 s and joins them with
   0.5 s of zeros. Nothing above the floor means no transcription at all. This is what stops
   the prompt echo and the "Vielen Dank." on long pauses or room noise, which the rms check
-  lets through.
+  lets through. It also returns the longest unbroken run of speech (gaps of up to two frames
+  bridged), which `drop_invented()` needs.
 - Swiss-German normalization: the eszett is replaced by `ss` (and its capital form by `SS`)
   as the very last step, after any mode, so it catches both raw Whisper output and LLM output.
   Swiss German does not use the eszett.
@@ -85,6 +86,19 @@ The single entrypoint and the bulk of the logic.
   listener. Starts the listener thread and a background model preload thread. The "Launch at
   login" item is omitted entirely when the launcher binary is absent.
 - `main()`: `--download` warms up the model and exits; otherwise runs the menubar app.
+
+## textrules.py
+
+Plain string rules between Whisper and the paste. No model, no AppKit, callable from any
+thread. Ported from Blitztext, see `THIRD_PARTY_NOTICES.md`.
+
+- `drop_invented(text, longest_speech_run)`: the text-side net behind the energy gate. A
+  transcript that is nothing but a training-data credit (`CREDITS`, "Untertitelung des ZDF")
+  is dropped, a credit at the end of a transcript is cut off, and a short phrase people do
+  say (`DOUBTFUL_PHRASES`, "Vielen Dank.", "Ja.") is dropped only when the longest run of
+  speech is under `DOUBTFUL_BELOW_SECONDS` (0.3 s), i.e. Whisper wrote it on a cough or a
+  click. Matching goes through `phrase_key()`: lowercase, punctuation and bare numbers
+  ignored, so "ZDF, 2021" and "ZDF 2017" are the same credit.
 
 ## audio.py
 

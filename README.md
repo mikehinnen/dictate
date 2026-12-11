@@ -306,8 +306,11 @@ Or open `Console.app`.
   separate TCC categories; granting one does not grant the other.
 - **Transcription is always "Vielen Dank.", "Untertitelung des ZDF" or
   "Untertitel von der Amara.org-Community"** → Whisper hallucinates
-  training-data phrases when it gets silence. That means the microphone
-  delivered nothing, so the fix is on the audio side, not in how you speak.
+  training-data phrases when it gets silence. Known credits are filtered out
+  of the transcript (`CREDITS` in `textrules.py`, logged as `[filter]`), so
+  seeing one means a new variant: add it there. The cause is still that the
+  microphone delivered nothing, so the fix is on the audio side, not in how
+  you speak.
   Check the log: every recording logs `recording from: <device>` and
   `rms=`. Real speech, even quiet, lands around `rms 1e-2`. Below `1e-5`
   the app now refuses to transcribe and logs why, so a fresh occurrence
@@ -356,4 +359,5 @@ needs bundle context.
 
 ## License
 
-MIT, see [`LICENSE`](LICENSE).
+MIT, see [`LICENSE`](LICENSE). Code ported from other projects is listed in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

@@ -35,7 +35,7 @@ Split out of `CLAUDE.md` on 2026-09-13, content unchanged.
   `GATE_PAD_SECONDS` or lower `GATE_FLOOR_FACTOR`; if noise still gets through (a click or a
   door counts as speech if it lasts 150 ms), raise `GATE_MIN_SPEECH_FRAMES`.
 - Runtime tunables are constants at the top of dictate.py (`MODEL`, `DEFAULT_LANGUAGE`,
-  `VOCABULARY`, `COMPRESSION_RATIO_MAX`, `GATE_*`, `MAX_RECORDING_SECONDS`, `HISTORY_SIZE`,
+  `VOCABULARY`, `REPLACEMENTS`, `COMPRESSION_RATIO_MAX`, `GATE_*`, `MAX_RECORDING_SECONDS`, `HISTORY_SIZE`,
   `HOTKEY_MODIFIERS`, `HOTKEY_TRIGGER`, `PASTE_DELAY_BEFORE` / `PASTE_DELAY_AFTER`, `SOUND_START` / `SOUND_STOP` / `SOUND_CANCEL`)
   and `LLM_MODEL` in modes.py. Any `mlx-community/*` model works.
 - Menubar icons are emoji by default. If all three of `menubar-idle.png`,

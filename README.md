@@ -143,6 +143,7 @@ Constants at the top of `dictate.py`:
 | `MODEL` | `mlx-community/whisper-large-v3-turbo-german-f16` | try `whisper-large-v3-turbo` (multilingual), `whisper-large-v3-mlx` (slower, more accurate), `whisper-medium-mlx`, `whisper-small-mlx` |
 | `DEFAULT_LANGUAGE` | `"de"` | `"en"`, `None` (auto), also switchable at runtime via menu |
 | `VOCABULARY` | domain terms (ZHAW, Catalyst, PoE, Hyrox, ...) | fed to Whisper as `initial_prompt` so it spells them right; keep it a short term list, see below |
+| `REPLACEMENTS` | `Heirox` → `Hyrox`, `PAYOE` → `PoE` | fixed rewrites after transcription, for mishearings that keep coming back; works on the whole recording, not just the first 30 s |
 | `COMPRESSION_RATIO_MAX` | `2.4` | segments above it are repetition loops and get dropped |
 | `GATE_*` | see `dictate.py` | energy gate: only speech above the recording's noise floor reaches Whisper |
 | `MAX_RECORDING_SECONDS` | `120` | arbitrary |
@@ -272,7 +273,8 @@ Or open `Console.app`.
   missing (see above). If it still fails in slow apps (Slack, Notion),
   increase `PASTE_DELAY_AFTER` in `dictate.py`.
 - **Wrong German words in the transcript** → if it is domain vocabulary
-  (product names, jargon), add it to `VOCABULARY` in `dictate.py`. Otherwise
+  (product names, jargon), add it to `VOCABULARY` in `dictate.py`. If the
+  same mishearing keeps coming back anyway, add a rule to `REPLACEMENTS`. Otherwise
   switch `MODEL` to `mlx-community/whisper-large-v3-mlx`
   (full decoder: more accurate, several times slower).
 - **Transcript reads like a list of the vocabulary terms** → that is the

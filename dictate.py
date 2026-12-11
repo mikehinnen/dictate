@@ -69,7 +69,7 @@ from audio import (
     record_audio,
 )
 from modes import MLX_LOCK, MODES, Mode, preload_llm, safe_transform
-from textrules import drop_invented
+from textrules import Replacements, drop_invented
 
 # ============================================================================
 # Configuration
@@ -117,6 +117,18 @@ INITIAL_PROMPT: str | None = (
     None if os.environ.get("DICTATE_NO_VOCAB") == "1"
     else ", ".join(VOCABULARY) + "."
 )
+
+# Fixed rewrites applied to every transcript: (what Whisper writes, what you
+# want). Whole words, case-insensitive, spaces and hyphens interchangeable,
+# see textrules.Replacements. Use it for what VOCABULARY cannot fix: a
+# mishearing that keeps coming back, or a term past the first 30 s, where
+# the prompt no longer biases anything. Keep entries unambiguous: "Exel" for
+# "Access" would also rewrite a misspelt Excel.
+REPLACEMENTS: tuple[tuple[str, str], ...] = (
+    ("Heirox", "Hyrox"),
+    ("PAYOE", "PoE"),
+)
+_REPLACEMENTS = Replacements(REPLACEMENTS)
 
 # Segments above this are repetition loops and get dropped in transcribe().
 # Same value as Whisper's own fallback threshold. Normal speech sits at 0.6
@@ -669,6 +681,10 @@ class Dictation:
                     f"{longest_run:.2f}s): {raw[len(said):].strip()!r}"
                 )
                 raw = said
+            fixed = _REPLACEMENTS.apply(raw)
+            if fixed != raw:
+                print(f"[replace] (gen {gen}) {fixed!r}")
+                raw = fixed
 
             # Apply mode transform (Plain is a no-op)
             if raw and mode.id != "plain":

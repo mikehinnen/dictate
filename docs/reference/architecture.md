@@ -7,8 +7,8 @@
 Split out of `CLAUDE.md` on 2026-09-13, content unchanged.
 
 Data flow: hotkey -> `Dictation.toggle()` -> `record_audio()` (AVAudioEngine) ->
-`transcribe()` (MLX-Whisper) -> `drop_invented()` (textrules.py) -> `safe_transform()` (mode,
-optional LLM) -> ss-normalization -> `insert_text()` (clipboard + simulated Cmd+V).
+`transcribe()` (MLX-Whisper) -> `drop_invented()` and `Replacements` (textrules.py) ->
+`safe_transform()` (mode, optional LLM) -> ss-normalization -> `insert_text()` (clipboard + simulated Cmd+V).
 
 ## dictate.py
 
@@ -99,6 +99,10 @@ thread. Ported from Blitztext, see `THIRD_PARTY_NOTICES.md`.
   speech is under `DOUBTFUL_BELOW_SECONDS` (0.3 s), i.e. Whisper wrote it on a cough or a
   click. Matching goes through `phrase_key()`: lowercase, punctuation and bare numbers
   ignored, so "ZDF, 2021" and "ZDF 2017" are the same credit.
+- `Replacements`: the fixed rewrite table `REPLACEMENTS` from dictate.py compiled into one
+  regex. Whole words, case-insensitive, spaces and hyphens between the spoken words
+  interchangeable, longer rules first. Runs before the mode, so the LLM already sees the
+  right spelling. It complements `VOCABULARY`, which only biases the first 30 s.
 
 ## audio.py
 

@@ -111,3 +111,43 @@ def drop_invented(text: str, longest_speech_run: float) -> str:
     if longest_speech_run < DOUBTFUL_BELOW_SECONDS and key in DOUBTFUL_PHRASES:
         return ""
     return strip_trailing_credits(text)
+
+
+# ============================================================================
+# Fixed replacements
+# ============================================================================
+
+_GAP = r"[\s-]+"
+
+
+def _replacement_key(spoken: str) -> str:
+    return " ".join(w for w in re.split(_GAP, spoken.strip().lower()) if w)
+
+
+class Replacements:
+    """Fixed rules: wherever `spoken` appears as whole words, write `written`.
+
+    Case-insensitive. Spaces and hyphens between the spoken words may vary
+    ("n acht n", "N-acht-N"). A longer rule wins over a shorter one that
+    overlaps it. Unlike Whisper's initial_prompt this works on the whole
+    transcript, not just the first 30 s, and it never pulls other words
+    towards a term."""
+
+    def __init__(self, rules: tuple[tuple[str, str], ...]) -> None:
+        self._written = {_replacement_key(s): w for s, w in rules}
+        self._written.pop("", None)
+        keys = sorted(self._written, key=len, reverse=True)
+        alternatives = "|".join(
+            _GAP.join(re.escape(word) for word in key.split(" ")) for key in keys
+        )
+        self._pattern = (
+            re.compile(rf"(?<!\w)(?:{alternatives})(?!\w)", re.IGNORECASE)
+            if keys else None
+        )
+
+    def apply(self, text: str) -> str:
+        if self._pattern is None:
+            return text
+        return self._pattern.sub(
+            lambda m: self._written[_replacement_key(m.group())], text
+        )
